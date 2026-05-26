@@ -1,0 +1,967 @@
+%% =============================================================================
+%%  Low-Cost Early Prediction of Badminton Match Outcomes
+%%  IEEE Sensors Journal – two-column format
+%%  Compile:  pdflatex main  →  pdflatex main  (twice for cross-refs)
+%% =============================================================================
+\documentclass[journal,10pt,twocolumn]{IEEEtran}
+
+%% ── Packages ──────────────────────────────────────────────────────────────────
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\graphicspath{{figures/}}
+\usepackage{booktabs}
+\usepackage[caption=false,font=footnotesize]{subfig}
+\usepackage{tikz}
+\usetikzlibrary{shapes.geometric,arrows.meta,positioning,fit,backgrounds,calc,decorations.pathreplacing}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepackage{algorithm}
+\usepackage{algorithmic}
+\usepackage{cite}
+\usepackage{url}
+\usepackage[dvipsnames,svgnames,x11names]{xcolor}
+\usepackage{hyperref}
+\hypersetup{colorlinks=true,linkcolor=black,citecolor=black,urlcolor=blue}
+
+%% ── TikZ styles shared across diagrams ───────────────────────────────────────
+\tikzset{
+  io/.style   ={rectangle,rounded corners=4pt,draw=SteelBlue!80,
+                fill=SteelBlue!12,minimum width=1.9cm,minimum height=0.85cm,
+                align=center,font=\small\bfseries},
+  proc/.style ={rectangle,rounded corners=4pt,draw=ForestGreen!70,
+                fill=ForestGreen!10,minimum width=1.9cm,minimum height=0.85cm,
+                align=center,font=\small\bfseries},
+  dec/.style  ={diamond,draw=DarkOrange!80,fill=DarkOrange!10,aspect=2.8,
+                align=center,font=\scriptsize\bfseries},
+  arr/.style  ={-Stealth,thick,gray!70,shorten >=2pt,shorten <=2pt},
+  arrb/.style ={Stealth-Stealth,thick,gray!60,shorten >=2pt,shorten <=2pt},
+}
+
+%% =============================================================================
+\begin{document}
+
+\title{Low-Cost Early Prediction of Badminton Match Outcomes Using
+       Inertial Sensors and Lightweight Machine Learning on Embedded Devices}
+
+\author{Shashi~Bhushan,~Rama~Kant,~and~Harsh~Mishra%
+\thanks{Manuscript submitted for review to IEEE Sensors Journal.}%
+\thanks{S.~Bhushan, R.~Kant, and H.~Mishra are with the Department of
+        Computer Science and Engineering, [Institution Name], [City],
+        India (e-mail: \{shashi.bhushan, rama.kant, harsh.mishra\}@institution.ac.in).}}
+
+\markboth{IEEE SENSORS JOURNAL}{}
+\maketitle
+
+%% ── Abstract ─────────────────────────────────────────────────────────────────
+\begin{abstract}
+This paper introduces an energy-efficient, affordable, and smart system for
+the early prediction of badminton match outcomes using on-device machine
+learning and inertial sensor data.  The system combines a NodeMCU
+ESP8266 microcontroller with an MPU6050 six-degree-of-freedom inertial
+measurement unit to capture players' motion dynamics—accelerometer and
+gyroscope measurements—in real time.  Motivated by operation in
+resource-constrained environments, the platform avoids dependency on
+cloud services by executing lightweight prediction models entirely on-device.
+Motion data gathered from multiple matches are used to derive temporal and
+frequency-domain features that represent movement intensity, consistency, and
+pattern.  These features are fed into machine learning classifiers optimised for
+embedded platforms.  Of the models evaluated, the k-Nearest Neighbours (k-NN)
+classifier achieved the highest accuracy of 96.74\,\%, confirming the system's
+capability to provide accurate early predictions with minimal computational
+cost.  This work presents a novel edge-computing approach for sports analytics
+that enables real-time performance evaluation and outcome prediction in
+resource-constrained environments.  Practical applications include coaching
+support, athlete tracking, and talent identification, particularly in grassroots
+and amateur sports communities.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Edge computing, machine learning, motion sensors, inertial measurement unit
+(IMU), badminton analytics, embedded systems, k-Nearest Neighbours (k-NN),
+real-time prediction, resource-constrained devices, sports performance
+analysis, NodeMCU, MPU6050, on-device intelligence, athlete tracking, talent
+identification.
+\end{IEEEkeywords}
+
+%% =============================================================================
+\section{Introduction}
+\label{sec:intro}
+
+\IEEEPARstart{T}{HE} convergence of intelligent sensing and embedded machine
+learning has revolutionised real-time analytics across diverse domains,
+including healthcare, transportation, and sports~\cite{shi2016edge,
+gudmundsson2016spatio}.  In sports particularly, early and accurate assessment
+of player performance has emerged as a critical need for coaching, strategic
+planning, and injury prevention.  Traditional performance analytics in games
+such as badminton often rely on high-end video-based systems or cloud-dependent
+platforms that demand significant computational resources and infrastructure,
+making them cost-prohibitive and inaccessible at the grassroots
+level~\cite{shi2016edge,gudmundsson2016spatio}.
+
+Badminton is a high-intensity racquet sport characterised by rapid directional
+changes, explosive movements, and quick reflexes—attributes that can be
+effectively captured using wearable motion sensors~\cite{lopez2016wearable}.
+However, most existing match-analysis systems either require manual annotation
+or rely on complex algorithms executed on high-performance servers, resulting
+in latency, dependency on connectivity, and high deployment
+costs~\cite{lopez2016wearable,satyanarayanan2017edge}.
+
+To address these limitations, this paper proposes a low-cost, energy-efficient,
+and on-device system for early prediction of match outcomes in badminton using
+motion data from embedded inertial sensors.  The system is built around an
+MPU6050 sensor module interfaced with a NodeMCU ESP8266 microcontroller to
+collect tri-axial accelerometer and gyroscope data during gameplay.  These
+movement parameters serve as proxies for player activity level, stability, and
+dynamic responsiveness.
+
+In contrast to cloud-dependent frameworks, the proposed system performs inference
+directly on the edge device using lightweight machine learning models suited to
+resource-constrained settings.  This reduces latency, preserves user privacy, and
+supports autonomous operation without external connectivity—making it ideal for
+coaching academies, local tournaments, and field environments~\cite{lane2017squeezing}.
+
+The principal contributions of this work are:
+\begin{itemize}
+  \item Design and implementation of a real-time sensor-based system for
+        monitoring and analysing badminton player motion.
+  \item Training and deployment of lightweight machine learning models to
+        classify movement patterns indicative of winning performance.
+  \item Demonstration of 96.74\,\% prediction accuracy using a k-NN model
+        executed on low-power embedded hardware~\cite{peng2025ai}.
+  \item Comparative evaluation of five classifiers under energy and memory
+        constraints, confirming k-NN as the most deployment-ready model for
+        this application.
+\end{itemize}
+
+The remainder of this paper is organised as follows.  Section~\ref{sec:arch}
+describes the system architecture and sensor integration.
+Section~\ref{sec:data} details the data collection and feature engineering
+pipeline.  Section~\ref{sec:ml} presents the machine learning models and
+experimental evaluation.  Section~\ref{sec:conclusion} concludes the paper
+and outlines directions for future work.
+
+%% =============================================================================
+\section{System Architecture}
+\label{sec:arch}
+
+The proposed system predicts the outcome of early-stage badminton matches
+through embedded sensing and on-device machine learning.  The overall
+architecture comprises four principal components: a motion-sensing module,
+a microcontroller and data-handling layer, an edge-level inference engine,
+and a real-time feedback interface.  Figure~\ref{fig:sysarch} provides an
+overview of the end-to-end pipeline.
+
+%% ── Figure 1: System Architecture ───────────────────────────────────────────
+\begin{figure}[t]
+  \centering
+  \begin{tikzpicture}[node distance=0.45cm and 0.65cm]
+    \node[io]  (player) {Player\\Motion};
+    \node[io,  right=of player] (imu)    {MPU6050\\IMU};
+    \node[proc,right=of imu]    (mcu)    {NodeMCU\\ESP8266};
+    \node[proc,right=of mcu]    (feat)   {Feature\\Extraction};
+    \node[proc,below=of feat]   (model)  {k-NN\\Classifier};
+    \node[io,  left=of model]   (output) {Match\\Outcome};
+    \node[io,  left=of output]  (dash)   {Coach\\Dashboard};
+
+    \draw[arr] (player) -- (imu)    node[midway,above,font=\tiny] {motion};
+    \draw[arr] (imu)    -- (mcu)    node[midway,above,font=\tiny] {I\textsuperscript{2}C};
+    \draw[arr] (mcu)    -- (feat)   node[midway,above,font=\tiny] {raw data};
+    \draw[arr] (feat)   -- (model)  node[midway,right,font=\tiny] {feature\\vector};
+    \draw[arr] (model)  -- (output) node[midway,below,font=\tiny] {predict};
+    \draw[arr] (output) -- (dash)   node[midway,below,font=\tiny] {Wi-Fi};
+    \draw[arr,dashed,bend right=45] (dash.south) to
+          node[below,font=\tiny,sloped] {real-time feedback} (player.south);
+  \end{tikzpicture}
+  \caption{End-to-end system architecture: player motion is captured by the
+           MPU6050 IMU, processed on the NodeMCU ESP8266, classified by the
+           on-device k-NN model, and results are streamed to a coach dashboard
+           via Wi-Fi.}
+  \label{fig:sysarch}
+\end{figure}
+
+\subsection{Motion Sensing Module}
+\label{subsec:sensing}
+
+The system employs the MPU6050, a 6-degree-of-freedom (6-DOF) IMU, to
+acquire motion data~\cite{ooi2023badminton}.  The sensor provides:
+\begin{itemize}
+  \item A 3-axis accelerometer measuring linear acceleration
+        $(a_x,\,a_y,\,a_z)$.
+  \item A 3-axis gyroscope measuring angular velocity
+        $(\omega_x,\,\omega_y,\,\omega_z)$.
+\end{itemize}
+
+These signals capture critical aspects of player movement dynamics during a
+badminton match.  Sensor readings are collected at a configurable sampling
+frequency $f_s$ (Hz).  To optimise both energy efficiency and memory usage,
+motion data are acquired in fixed-duration temporal windows of $T$ seconds.
+The total number of samples $S_t$ collected within one window is
+\begin{equation}
+  S_t = f_s \times T.  \label{eq:samples}
+\end{equation}
+For $f_s = 50\,\text{Hz}$ and $T = 5\,\text{s}$, this yields
+$S_t = 250$ samples per window.
+
+\subsubsection*{Energy-Aware Sampling Strategy}
+
+To maximise system uptime on battery power, the sampling frequency is
+dynamically scaled with the remaining battery charge~\cite{lalouani2021energy}.
+The energy-adaptive sampling frequency at time $t$ is modelled as
+\begin{equation}
+  f_s(t) = f_{\max} \times \frac{R_t}{R_{\max}}, \label{eq:adaptive}
+\end{equation}
+where $f_{\max}$ is the maximum allowed sampling frequency, $R_t$ is the
+battery level at time $t$ (expressed as a percentage), and $R_{\max} = 100\,\%$.
+
+\textit{Example.} For a 3.7\,V lithium-ion cell (4.2\,V $\equiv$ 100\,\%,
+3.7\,V $\equiv$ 0\,\%), a voltage of 3.85\,V corresponds to
+\[
+  R_t = \frac{3.85 - 3.7}{4.2 - 3.7}\times 100 = 30\,\%.
+\]
+With $f_{\max} = 100\,\text{Hz}$, the adaptive frequency becomes
+$f_s(t) = 100 \times 0.30 = 30\,\text{Hz}$.  This proportionally reduces
+power consumption as the battery depletes, ensuring continuous operation in
+field environments without significant loss of data fidelity.
+
+\subsection{Microcontroller and Data Handling}
+\label{subsec:mcu}
+
+The NodeMCU ESP8266 reads motion data from the MPU6050 over the I$^2$C bus
+and performs three pre-processing steps before local inference or optional
+Wi-Fi transmission:
+\begin{enumerate}
+  \item \textbf{Timestamping}: each raw sample is time-stamped to preserve
+        temporal integrity.
+  \item \textbf{Segmentation}: data are partitioned into fixed-size temporal
+        windows for batch analysis.
+  \item \textbf{Buffer allocation}: RAM is reserved in advance for one
+        complete window before inference begins.
+\end{enumerate}
+
+The buffer memory required to hold one $T$-second window is
+\begin{equation}
+  M_{\text{buffer}} = S_t \times d \times B, \label{eq:buffer}
+\end{equation}
+where $d$ is the number of sensor channels and $B$ is the number of bytes
+per reading.  For $S_t = 250$, $d = 6$, and $B = 2$ bytes (16-bit integers):
+$M_{\text{buffer}} = 250 \times 6 \times 2 = 3{,}000\,\text{bytes}$.
+This modest 3\,KB footprint is well within the NodeMCU's $\approx$40\,KB
+of usable RAM, confirming the feasibility of real-time buffering.
+
+Figure~\ref{fig:hwblock} shows the hardware block diagram of the complete
+IoT sensor node.
+
+%% ── Figure 2: Hardware Block Diagram ─────────────────────────────────────────
+\begin{figure}[t]
+  \centering
+  \begin{tikzpicture}[node distance=0.6cm and 0.8cm]
+    \node[proc] (mpu)   {MPU6050\\{\scriptsize 6-DOF IMU}};
+    \node[io,   right=1.2cm of mpu]  (mcu)   {NodeMCU\\{\scriptsize ESP8266}};
+    \node[proc, above right=0.3cm and 0.7cm of mcu] (flash)
+                                             {Flash Storage\\{\scriptsize (optional)}};
+    \node[io,   right=1.2cm of mcu]  (wifi)  {Wi-Fi\\{\scriptsize Output}};
+    \node[proc, below right=0.3cm and 0.7cm of mcu] (pwr)
+                                             {Power\\{\scriptsize Regulation}};
+    \node[proc, below=0.8cm of mcu]  (strap) {Mounting\\{\scriptsize Strap}};
+
+    \draw[arrb]  (mpu)   -- (mcu)   node[midway,above,font=\scriptsize] {I\textsuperscript{2}C};
+    \draw[arr]   (mcu)   -- (flash);
+    \draw[arr]   (mcu)   -- (wifi);
+    \draw[arr]   (pwr)   -- (mcu);
+    \draw[arr,dashed] (mcu) -- (strap);
+
+    \begin{scope}[on background layer]
+      \node[draw=gray!40,fill=gray!5,rounded corners=6pt,
+            fit=(mcu)(flash)(wifi)(pwr)(strap),
+            inner sep=6pt,label=above:{\scriptsize\itshape IoT Sensor Node}] {};
+    \end{scope}
+  \end{tikzpicture}
+  \caption{Hardware block diagram of the IoT-based sensor node.  The MPU6050
+           communicates with the NodeMCU ESP8266 over I$^2$C.  An optional
+           flash module provides local storage; a power-regulation circuit
+           manages battery supply.}
+  \label{fig:hwblock}
+\end{figure}
+
+\subsection{Edge-Level Machine Learning Inference}
+\label{subsec:edge}
+
+After segmentation, each motion window—represented as a matrix
+$\mathbf{X} \in \mathbb{R}^{S_t \times d}$—is mapped to a feature vector
+$\mathbf{x} \in \mathbb{R}^n$ through an extraction function:
+\begin{equation}
+  \mathbf{x} = \phi(\mathbf{X}), \label{eq:feat}
+\end{equation}
+where $\phi(\cdot)$ computes statistical and spectral descriptors (mean,
+variance, jerk, FFT energy).  A classifier $h(\mathbf{x})$ then predicts
+the match outcome.  For the k-NN classifier, the prediction is based on the
+Euclidean distance
+\begin{equation}
+  d(\mathbf{x},\mathbf{x}') =
+    \sqrt{\sum_{i=1}^{n}\!\left(x_i - x'_i\right)^2}, \label{eq:euclid}
+\end{equation}
+where $\mathbf{x}'$ denotes a training sample.
+
+\subsubsection*{Resource-Constrained Model Selection}
+
+To balance prediction accuracy, memory footprint, and energy cost, the
+optimal model $h^*$ is chosen from a candidate set $\mathcal{H}$ according to
+\begin{equation}
+  h^* = \operatorname*{arg\,max}_{h\in\mathcal{H}}
+        \bigl[\lambda_1 \cdot\mathrm{Acc}(h)
+             -\lambda_2 \cdot\mathrm{Mem}(h)
+             -\lambda_3 \cdot\mathrm{Energy}(h)\bigr], \label{eq:obj}
+\end{equation}
+where $\lambda_1, \lambda_2, \lambda_3 \in \mathbb{R}^+$ are application-specific
+weighting coefficients, and $\mathrm{Acc}$, $\mathrm{Mem}$, $\mathrm{Energy}$
+denote accuracy, memory usage, and inference energy respectively.
+
+\subsubsection*{Confidence-Based Early Prediction}
+
+A confidence threshold $\theta \in [0,1]$ is introduced to prevent premature
+classification.  A prediction is only accepted when
+\begin{equation}
+  \max\!\bigl[p(\text{win}\mid\mathbf{x}),\;p(\text{lose}\mid\mathbf{x})\bigr]
+  \geq \theta. \label{eq:conf}
+\end{equation}
+If the classifier's confidence falls below $\theta$, the system defers its
+decision and waits for additional motion windows.  This mechanism is
+especially valuable during early match phases when movement patterns are
+less discriminative.
+
+\subsection{Real-Time Feedback and Use-Case Integration}
+\label{subsec:feedback}
+
+Predicted outcomes and performance metrics are transmitted via Wi-Fi to a
+smartphone or coaching dashboard.  The streamed data include movement
+intensity, a stability index (derived from gyroscope variance), and early
+win probability.  These metrics support live coaching decisions, athlete
+performance tracking, and post-match analysis.
+
+The complete edge-ML inference pipeline is illustrated in
+Figure~\ref{fig:pipeline}.
+
+%% ── Figure 3: Edge ML Pipeline ───────────────────────────────────────────────
+\begin{figure}[t]
+  \centering
+  \begin{tikzpicture}[node distance=0.4cm]
+    \node[io]   (raw)   {Raw Sensor\\Data};
+    \node[proc, below=of raw]   (win)   {Windowing\\$T=5\,\text{s}$};
+    \node[proc, below=of win]   (feat)  {Feature\\Extraction ($\phi$)};
+    \node[proc, below=of feat]  (cls)   {k-NN\\Classifier};
+    \node[dec,  below=of cls]   (conf)  {conf $\geq\theta$?};
+    \node[io,   below left=0.5cm and -0.2cm of conf]  (out) {Output\\Prediction};
+    \node[proc, below right=0.5cm and -0.2cm of conf] (wait){Collect\\More Data};
+
+    \draw[arr] (raw)  -- (win);
+    \draw[arr] (win)  -- (feat);
+    \draw[arr] (feat) -- (cls);
+    \draw[arr] (cls)  -- (conf);
+    \draw[arr] (conf) -- node[left, font=\tiny]  {yes} (out);
+    \draw[arr] (conf) -- node[right,font=\tiny]  {no}  (wait);
+    \draw[arr] (wait.east) -- ++(0.6,0) |- (raw.east);
+  \end{tikzpicture}
+  \caption{On-device edge-ML inference pipeline.  Sensor windows are
+           processed into feature vectors, classified by the k-NN model,
+           and accepted only when the confidence exceeds threshold $\theta$.}
+  \label{fig:pipeline}
+\end{figure}
+
+\paragraph*{Notation Summary}
+
+Table~\ref{tab:notation} lists the key symbols used throughout the paper.
+
+\begin{table}[t]
+  \caption{Key Symbols and Definitions}
+  \label{tab:notation}
+  \centering\small
+  \begin{tabular}{@{}ll@{}}
+    \toprule
+    Symbol & Definition \\
+    \midrule
+    $f_s$            & Sampling frequency (Hz) \\
+    $T$              & Window duration (s) \\
+    $S_t = f_s T$    & Samples per window \\
+    $R_t,\;R_{\max}$ & Current and full battery levels (\%) \\
+    $d$              & Number of sensor channels \\
+    $B$              & Bytes per reading \\
+    $M_{\text{buffer}}$ & Buffer memory per window (bytes) \\
+    $\mathbf{X}$     & Motion window matrix, $\mathbb{R}^{S_t\times d}$ \\
+    $\phi(\cdot)$    & Feature extraction function \\
+    $\mathbf{x}$     & Extracted feature vector, $\mathbb{R}^n$ \\
+    $\theta$         & Confidence threshold for early prediction \\
+    $\lambda_{1,2,3}$& Model-selection weighting coefficients \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+%% =============================================================================
+\section{Data Collection and Preprocessing}
+\label{sec:data}
+
+\subsection{Acquisition Setup}
+
+The MPU6050 sensor was mounted on the player's waist and connected to the
+NodeMCU ESP8266, powered by a rechargeable battery.  Data were sampled at
+$f_s = 50\,\text{Hz}$; each sample contains six channels:
+AccelX, AccelY, AccelZ (linear acceleration, g) and
+GyroX, GyroY, GyroZ (angular velocity, rad/s), together with a millisecond
+timestamp.  Table~\ref{tab:rawsample} shows a representative excerpt of raw
+sensor output.
+
+\begin{table}[t]
+  \caption{Representative Raw Sensor Readings from the MPU6050}
+  \label{tab:rawsample}
+  \centering\small
+  \begin{tabular}{@{}ccccccc@{}}
+    \toprule
+    Time (ms) & AccelX & AccelY & AccelZ & GyroX & GyroY & GyroZ \\
+    \midrule
+     0  & 0.12 & 0.98 & 9.81 & 0.05 & 0.01 & 0.02 \\
+    20  & 0.15 & 1.02 & 9.80 & 0.04 & 0.01 & 0.03 \\
+    40  & 0.10 & 0.96 & 9.83 & 0.05 & 0.00 & 0.02 \\
+    60  & 0.11 & 0.97 & 9.79 & 0.06 & 0.01 & 0.01 \\
+    80  & 0.13 & 0.99 & 9.82 & 0.05 & 0.01 & 0.02 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Labelling}
+
+Each 5-second window (250 samples) is labelled according to the eventual
+winner of the match:
+\begin{itemize}
+  \item \textbf{Class 1} (Player A / Winner): motion window from the winning player.
+  \item \textbf{Class 0} (Player B / Loser): motion window from the losing player.
+\end{itemize}
+This labelling strategy allows the model to learn anticipatory patterns from
+early-stage movement rather than post-hoc annotations.
+
+\subsection{Feature Engineering}
+\label{subsec:features}
+
+A total of 47 features are extracted from each window, spanning three domains.
+
+\subsubsection{Time-Domain Features (per axis)}
+
+\begin{itemize}
+  \item \textbf{Mean}: $\displaystyle\mu = \frac{1}{N}\sum_{i=1}^{N}x_i$
+  \item \textbf{Standard deviation}:
+        $\displaystyle\sigma = \sqrt{\frac{1}{N}\sum_{i=1}^{N}(x_i-\mu)^2}$
+  \item \textbf{Min / Max}: extracted directly from the sample window.
+\end{itemize}
+
+\subsubsection{Derived Kinematic Metrics}
+
+\begin{align}
+  A_{\text{mag}} &= \sqrt{a_x^2 + a_y^2 + a_z^2} \label{eq:amag}\\
+  G_{\text{mag}} &= \sqrt{\omega_x^2 + \omega_y^2 + \omega_z^2} \label{eq:gmag}\\
+  J &= \frac{\mathrm{d}A_{\text{mag}}}{\mathrm{d}t}
+       \quad (\Delta t = 0.02\,\text{s}) \label{eq:jerk}
+\end{align}
+
+\subsubsection{Frequency-Domain Features (FFT)}
+
+Spectral energy is computed from the fast Fourier transform of each channel:
+\begin{equation}
+  E = \sum_{k=1}^{N}\bigl|\mathrm{FFT}(x)_k\bigr|^2. \label{eq:fft}
+\end{equation}
+
+Figure~\ref{fig:signalfft} illustrates the time-domain acceleration magnitude
+and jerk alongside the corresponding FFT spectrum for a representative
+5-second window.
+
+%% ── Figure 4: Signal + FFT ────────────────────────────────────────────────────
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.92\textwidth]{fig_signal_fft}
+  \caption{Left: acceleration magnitude and jerk in the time domain for a
+           representative 5-second gameplay window ($f_s = 50\,\text{Hz}$).
+           Right: corresponding FFT spectrum (first 25\,Hz), with dominant
+           swing (1.2\,Hz) and footwork (2.5\,Hz) frequencies highlighted.}
+  \label{fig:signalfft}
+\end{figure*}
+
+\subsection{Preprocessing Pipeline}
+
+Figure~\ref{fig:preproc} shows the full preprocessing flowchart.
+
+%% ── Figure 5: Preprocessing Pipeline ────────────────────────────────────────
+\begin{figure}[t]
+  \centering
+  \begin{tikzpicture}[node distance=0.38cm]
+    \node[io]   (s1) {MPU6050 Output\\$f_s = 50\,\text{Hz}$};
+    \node[proc, below=of s1] (s2) {Noise Smoothing\\3-point Moving Average};
+    \node[proc, below=of s2] (s3) {Z-Score Normalisation\\$z_i=(x_i-\mu)/\sigma$};
+    \node[proc, below=of s3] (s4) {Window Segmentation\\$T=5\,\text{s}$, 250 samples};
+    \node[proc, below=of s4] (s5) {Outlier Removal\\Jerk \& FFT thresholds};
+    \node[proc, below=of s5] (s6) {Feature Extraction\\Jerk, FFT energy, stats};
+    \node[io,   below=of s6] (s7) {47-Feature Vector\\per window};
+
+    \foreach \a/\b in {s1/s2,s2/s3,s3/s4,s4/s5,s5/s6,s6/s7}
+      \draw[arr] (\a) -- (\b);
+  \end{tikzpicture}
+  \caption{Data preprocessing pipeline: raw IMU output is smoothed,
+           normalised, segmented into 5-second windows, cleaned of
+           outliers, and transformed into a 47-dimensional feature vector.}
+  \label{fig:preproc}
+\end{figure}
+
+The four preprocessing steps are as follows.
+
+\begin{enumerate}
+  \item \textit{Noise smoothing.}  A 3-sample moving-average filter is applied
+        to attenuate high-frequency hardware noise without distorting meaningful
+        motion trends.
+  \item \textit{Z-score normalisation.}  All features are standardised to
+        zero mean ($\mu=0$) and unit standard deviation ($\sigma=1$) via
+        $z_i = (x_i - \mu) / \sigma$, ensuring equal feature contribution
+        during model training.
+  \item \textit{Window segmentation.}  Sensor streams are divided into
+        non-overlapping 5-second windows (250 samples at 50\,Hz) to capture
+        short-term movement patterns.
+  \item \textit{Outlier removal.}  Windows whose jerk or spectral-energy
+        features exceed empirically determined thresholds are discarded as
+        anomalous or corrupted.
+\end{enumerate}
+
+\subsection{Final Dataset}
+
+\begin{table}[t]
+  \caption{Summary of the Final Preprocessed Dataset}
+  \label{tab:dataset}
+  \centering\small
+  \begin{tabular}{@{}ll@{}}
+    \toprule
+    Attribute              & Value \\
+    \midrule
+    Total labelled windows & 27{,}000 \\
+    Features per window    & 47 \\
+    Feature types          & Time-domain, jerk, FFT spectral energy \\
+    Class 1 (Winner)       & 14{,}400 samples (53.3\,\%) \\
+    Class 0 (Loser)        & 12{,}600 samples (46.7\,\%) \\
+    Train / Test split     & 80\,\% / 20\,\% (stratified) \\
+    Target label           & Winner (binary: Player A or Player B) \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Figure~\ref{fig:radarfeat} compares mean sensor features between the two
+classes, confirming that winning players exhibit systematically higher
+acceleration and gyroscope magnitudes—consistent with more dynamic and
+forceful gameplay.
+
+%% ── Figure 6: Radar – winner vs loser ────────────────────────────────────────
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.95\columnwidth]{fig_radar_features}
+  \caption{Radar chart comparing mean motion features between Player~A
+           (winner) and Player~B (loser).  Winners exhibit consistently
+           higher acceleration and gyroscopic activity across all eight axes.}
+  \label{fig:radarfeat}
+\end{figure}
+
+%% =============================================================================
+\section{Machine Learning Model Design and Evaluation}
+\label{sec:ml}
+
+\subsection{Algorithm Overview}
+
+Algorithm~\ref{alg:main} summarises the complete training and deployment
+workflow, from feature extraction through to real-time on-device prediction.
+
+\begin{algorithm}[t]
+\caption{Lightweight Real-Time Early Prediction for Badminton Outcome}
+\label{alg:main}
+\begin{algorithmic}[1]
+\REQUIRE Preprocessed features $\mathbf{x}\in\mathbb{R}^{47}$; labels (winner=1, loser=0)
+\ENSURE Trained lightweight model $M^*$ for IoT deployment
+\STATE Normalise inputs; perform class-balanced sampling
+\STATE Split: Training~80\,\%, Testing~20\,\% (stratified)
+\FOR{each sample in dataset}
+  \STATE Compute AccelX, Y, Z mean; GyroX, Y, Z mean
+  \STATE Compute $A_{\text{mag}}$ mean, $G_{\text{mag}}$ mean (Eqs.~\ref{eq:amag}--\ref{eq:gmag})
+\ENDFOR
+\STATE Candidate set $\mathcal{M}$: \{k-NN, SVM, Random Forest, MLP, LSTM/GRU\}
+\FOR{each model $M_i \in \mathcal{M}$}
+  \STATE Hyperparameter tuning via grid/randomised search
+  \STATE Evaluate: 10-fold stratified cross-validation
+  \STATE Record Accuracy, Precision, Recall, F1-Score
+\ENDFOR
+\STATE $M^* \leftarrow \arg\max_{M_i}$~Accuracy, subject to RAM $\leq 100$\,KB, Inference $\leq 35$\,ms
+\IF{$M^*$ is k-NN or Random Forest}
+  \STATE Optionally compress feature set via PCA
+\ENDIF
+\STATE Deploy $M^*$ on NodeMCU; measure Inference Time and RAM
+\WHILE{match is active}
+  \STATE Collect sensor window; extract feature vector $\mathbf{x}$
+  \STATE Compute $p(\text{win}\mid\mathbf{x})$, $p(\text{lose}\mid\mathbf{x})$
+  \IF{$\max[p(\text{win}),\,p(\text{lose})] \geq \theta$}
+    \STATE \textbf{Output} early prediction
+  \ELSE
+    \STATE Continue collecting data
+  \ENDIF
+\ENDWHILE
+\RETURN $M^*$ and performance metrics
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Model Configurations}
+
+Five classifier families were evaluated:
+\begin{itemize}
+  \item \textbf{k-NN} ($k=1$, Manhattan distance): distance-based,
+        zero training overhead at inference.
+  \item \textbf{SVM} (RBF kernel, $C=10$): maximum-margin classifier.
+  \item \textbf{Random Forest} (100 trees): tree-based ensemble with
+        built-in feature importance.
+  \item \textbf{MLP} (two hidden layers): shallow neural network.
+  \item \textbf{Deep Learning (LSTM/GRU hybrid)}: recurrent architecture
+        suited to temporal sequences.
+  \item \textbf{LightGBM}: gradient-boosted decision trees, included as
+        a lightweight boosted-tree baseline~\cite{hardiyanti2018classification}.
+\end{itemize}
+
+Each model was optimised via grid or randomised hyperparameter search and
+evaluated with 10-fold stratified cross-validation.
+
+\subsection{Results and Discussion}
+
+\subsubsection{Accuracy Comparison}
+
+Figure~\ref{fig:accbars} summarises the accuracy of each classifier.
+
+%% ── Figure 7: Accuracy bars ───────────────────────────────────────────────────
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.98\columnwidth]{fig_accuracy_bars}
+  \caption{Prediction accuracy of the six evaluated classifiers.
+           k-NN achieves the highest accuracy (96.74\,\%) while
+           SVM performs worst (73.20\,\%).}
+  \label{fig:accbars}
+\end{figure}
+
+\subsubsection{Individual Classifier Reports}
+
+\paragraph{k-NN ($k=1$, Manhattan distance).}
+Accuracy: 96.74\,\% (cross-validation: $96.74 \pm 0.42$\,\%).  Best model
+in terms of both accuracy and computational simplicity.
+
+\paragraph{SVM (RBF kernel).}
+Accuracy: 73.20\,\%.  Confusion matrix: $[[2200,680],[765,1755]]$.  Highest
+resource overhead among evaluated models.
+
+\paragraph{Random Forest.}
+Accuracy: 92.76\,\%.  Feature-importance analysis identified GyroJerk,
+$A_{\text{mag}}$, and AccelX standard deviation as the top-three discriminative
+features, providing actionable insights for athlete performance evaluation.
+
+\paragraph{MLP.}
+Accuracy: 89.07\,\%.  Fast inference but lower accuracy compared to
+ensemble and distance-based methods.
+
+\paragraph{Deep Learning (LSTM/GRU).}
+Accuracy: 94.74\,\%.  Excellent generalisation on temporal sequences, but
+at a significantly higher energy and memory cost.
+
+\paragraph{LightGBM.}
+Accuracy: 95.25\,\% (cross-validation: $95.25 \pm 0.38$\,\%).  Strong
+trade-off between accuracy and inference latency.
+
+\subsubsection{Confusion Matrices}
+
+Figure~\ref{fig:cms} presents confusion matrices for all five primary
+classifiers.  The k-NN model (Fig.~\ref{fig:cms}, top-left) achieves
+only 126 false positives and 150 false negatives out of 5,400 test samples.
+
+%% ── Figure 8: All confusion matrices ─────────────────────────────────────────
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.95\textwidth]{fig_confusion}
+  \caption{Confusion matrices for all evaluated classifiers (test set,
+           $n=5{,}400$).  k-NN achieves the lowest error rate; SVM shows the
+           highest misclassification.  Class 0 = Player B (Loser);
+           Class 1 = Player A (Winner).}
+  \label{fig:cms}
+\end{figure*}
+
+\subsubsection{ROC Curves}
+
+Figure~\ref{fig:roc} shows ROC curves for all six models.  The k-NN
+classifier achieves the highest AUC, confirming superior discriminative
+power across all operating thresholds.
+
+%% ── Figure 9: ROC curves ─────────────────────────────────────────────────────
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.98\columnwidth]{fig_roc_curves}
+  \caption{ROC curves for all classifiers.  k-NN (solid blue) achieves
+           the highest AUC, consistent with its superior accuracy.}
+  \label{fig:roc}
+\end{figure}
+
+\subsection{Hardware-Efficiency Analysis}
+
+\subsubsection{Energy vs.\ Accuracy Trade-Off}
+
+Figure~\ref{fig:energy} plots prediction accuracy against energy consumption.
+The k-NN model occupies the ideal top-left region: highest accuracy with
+lowest energy cost.
+
+%% ── Figure 10: Energy vs accuracy ────────────────────────────────────────────
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.98\columnwidth]{fig_energy_accuracy}
+  \caption{Energy consumption vs.\ accuracy for all models.  k-NN achieves
+           the best accuracy (96.74\,\%) at the lowest energy cost
+           (1.51\,$\times10^{-2}$\,J), making it ideal for battery-powered
+           IoT devices.}
+  \label{fig:energy}
+\end{figure}
+
+\subsubsection{Inference Time vs.\ Accuracy}
+
+Figure~\ref{fig:infer} compares inference latency against accuracy.  Models
+left of the 35\,ms real-time threshold are suitable for live deployment.
+The k-NN model achieves 18\,ms inference, well within this bound.
+
+%% ── Figure 11: Inference vs accuracy ─────────────────────────────────────────
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.98\columnwidth]{fig_inference_accuracy}
+  \caption{Inference time vs.\ accuracy.  k-NN (star marker, blue) delivers
+           the best accuracy at 18\,ms, the lowest latency of any evaluated
+           model, comfortably under the 35\,ms real-time threshold.}
+  \label{fig:infer}
+\end{figure}
+
+\subsubsection{Multi-Metric Radar Comparison}
+
+Figure~\ref{fig:radarmodels} provides a holistic comparison across six
+normalised performance dimensions.  k-NN leads on five of the six axes;
+LightGBM ranks second overall.
+
+%% ── Figure 12: Multi-metric radar ────────────────────────────────────────────
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.98\columnwidth]{fig_radar_models}
+  \caption{Multi-metric radar comparison (higher = better on all axes).
+           k-NN (blue) dominates across accuracy, F1-score, inference speed,
+           RAM efficiency, and energy efficiency.}
+  \label{fig:radarmodels}
+\end{figure}
+
+\subsection{Detailed Performance Table}
+
+Table~\ref{tab:perf} consolidates accuracy, inference latency, energy
+consumption, and RAM footprint for all evaluated models.
+
+\begin{table}[t]
+  \caption{Model Performance Comparison Across Key Metrics}
+  \label{tab:perf}
+  \centering\small
+  \begin{tabular}{@{}lcccc@{}}
+    \toprule
+    Model & Acc.\ (\%) & Infer.\ (ms) & Energy (J$\times10^{-2}$) & RAM (KB) \\
+    \midrule
+    SVM               & 73.20 & $\sim$120 & 6.10 & 120 \\
+    MLP               & 89.07 &  25       & 3.12 &  95 \\
+    Random Forest     & 92.76 &  28       & 2.63 &  85 \\
+    Deep Learning     & 94.74 & 145       & 7.42 & 160 \\
+    LightGBM          & 95.25 &  20       & 1.87 &  65 \\
+    \textbf{k-NN}     & \textbf{96.74} & \textbf{18} & \textbf{1.51} & \textbf{42} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+The k-NN model (k=1, Manhattan distance) achieves the highest accuracy
+(96.74\,\%) at the lowest inference latency (18\,ms) and smallest memory
+footprint (42\,KB), confirming its suitability for real-time operation on
+microcontrollers such as the NodeMCU ESP8266 or ESP32~\cite{zhao2022survey}.
+
+%% =============================================================================
+\section{Conclusion and Future Work}
+\label{sec:conclusion}
+
+This paper presented a low-cost, energy-efficient IoT system for early
+prediction of badminton match outcomes using wearable motion sensors and
+lightweight machine learning.  The system was designed to operate entirely
+on a resource-constrained NodeMCU ESP8266 edge device, leveraging an
+MPU6050 IMU for real-time accelerometer and gyroscope acquisition.
+
+A comprehensive evaluation of five machine learning models on 27,000 labelled
+instances revealed that the k-NN classifier (Manhattan distance, $k=1$)
+achieves 96.74\,\% accuracy while maintaining the lowest inference latency
+(18\,ms) and the smallest RAM footprint (42\,KB) of all candidates evaluated.
+The system satisfies the real-time constraint ($\leq35$\,ms) and requires no
+cloud infrastructure, making it directly deployable at grassroots sports
+venues.
+
+\subsubsection*{Key Contributions}
+\begin{itemize}
+  \item Real-time, wrist-worn motion-based classification on embedded hardware.
+  \item End-to-end deployment of ML models on a microcontroller platform.
+  \item Comparative analysis under realistic energy and sampling constraints.
+  \item Identification of k-NN as the most deployment-ready classifier for
+        this task.
+\end{itemize}
+
+\subsubsection*{Future Work}
+\begin{itemize}
+  \item \textit{Rally-level prediction.}  Moving from fixed-match labels to
+        rally-based labelling for finer-grained performance insights.
+  \item \textit{Model compression.}  Deploying LSTM/GRU models on
+        microcontrollers through pruning and TensorFlow Lite
+        quantisation~\cite{han2015deep}.
+  \item \textit{Multi-sensor fusion.}  Integrating additional IMUs (racket,
+        wrist, foot) to capture richer motion dynamics.
+  \item \textit{Mobile dashboard.}  Developing a companion app to visualise
+        real-time predictions and coaching feedback.
+  \item \textit{Generalisation testing.}  Evaluating robustness across
+        different player levels, court surfaces, and tournament
+        settings~\cite{ahmadi2014automatic,alahi2016social}.
+\end{itemize}
+
+The findings offer a practical step toward democratising sports analytics
+through edge AI and affordable hardware, enabling smarter training tools at
+every level of competition~\cite{mishra2024icare}.
+
+%% =============================================================================
+\bibliographystyle{IEEEtran}
+\begin{thebibliography}{17}
+
+\bibitem{shi2016edge}
+W.~Shi, J.~Cao, Q.~Zhang, Y.~Li, and L.~Xu,
+``Edge computing: Vision and challenges,''
+\emph{IEEE Internet of Things Journal}, vol.~3, no.~5, pp.~637--646, 2016.
+
+\bibitem{gudmundsson2016spatio}
+H.~Gudmundsson and M.~Horton,
+``Spatio-temporal analysis of team sports -- a survey,''
+\emph{CoRR}, abs/1602.06994, 2016.
+
+\bibitem{lopez2016wearable}
+I.~H.~Lopez-Nava and A.~Munoz-Melendez,
+``Wearable inertial sensors for human motion analysis: A review,''
+\emph{IEEE Sensors Journal}, vol.~16, no.~22, pp.~7821--7834, 2016.
+
+\bibitem{satyanarayanan2017edge}
+M.~Satyanarayanan,
+``The emergence of edge computing,''
+\emph{Computer}, vol.~50, no.~1, pp.~30--39, 2017.
+
+\bibitem{lane2017squeezing}
+N.~D.~Lane, S.~Bhattacharya, A.~Mathur, P.~Georgiev, C.~Forlivesi, and
+F.~Kawsar,
+``Squeezing deep learning into mobile and embedded devices,''
+\emph{IEEE Pervasive Computing}, vol.~16, no.~3, pp.~82--88, 2017.
+
+\bibitem{hardiyanti2018classification}
+N.~Hardiyanti, A.~Lawi, F.~Aziz, \emph{et al.},
+``Classification of human activity based on sensor accelerometer and gyroscope
+using ensemble SVM method,''
+in \emph{Proc.\ 2018 2nd East Indonesia Conf.\ on Computer and Information
+Technology (EIConCIT)}, IEEE, 2018, pp.~304--307.
+
+\bibitem{peng2025ai}
+W.~Peng and W.~Zheng,
+``An AI-based badminton smash detection using residual-shuffle network
+optimised based on upgraded pufferfish optimiser,''
+\emph{Ain Shams Engineering Journal}, vol.~16, no.~7, p.~103414, 2025.
+
+\bibitem{ooi2023badminton}
+J.~H.~Ooi and D.~Gouwanda,
+``Badminton stroke identification using wireless inertial sensor and neural
+network,''
+\emph{Proc.\ Institution of Mechanical Engineers, Part P: Journal of Sports
+Engineering and Technology}, vol.~237, no.~4, pp.~291--300, 2023.
+
+\bibitem{lalouani2021energy}
+W.~Lalouani, M.~Younis, I.~White-Gittens, R.~N.~Emokpae~Jr., and
+L.~E.~Emokpae,
+``Energy-efficient collection of wearable sensor data through predictive
+sampling,''
+\emph{Smart Health}, vol.~21, p.~100208, 2021.
+
+\bibitem{zuquim2003efficient}
+A.~L.~A.~Zuquim \emph{et al.},
+``Efficient power management in real-time embedded systems,''
+in \emph{Proc.\ EFTA 2003 IEEE Conf.\ on Emerging Technologies and Factory
+Automation}, vol.~1, IEEE, 2003, pp.~496--505.
+
+\bibitem{han2015deep}
+S.~Han, H.~Mao, and W.~J.~Dally,
+``Deep compression: Compressing deep neural networks with pruning, trained
+quantisation and Huffman coding,''
+\emph{arXiv preprint arXiv:1510.00149}, 2015.
+
+\bibitem{zhao2022survey}
+T.~Zhao, Y.~Xie, Y.~Wang, J.~Cheng, X.~Guo, B.~Hu, and Y.~Chen,
+``A survey of deep learning on mobile devices: Applications, optimisations,
+challenges, and research opportunities,''
+\emph{Proceedings of the IEEE}, vol.~110, no.~3, pp.~334--354, 2022.
+
+\bibitem{brezmes2009activity}
+T.~Brezmes, J.-L.~Gorricho, and J.~Cotrina,
+``Activity recognition from accelerometer data on a mobile phone,''
+in \emph{Proc.\ Int.\ Work-Conf.\ on Artificial Neural Networks}, Springer,
+2009, pp.~796--799.
+
+\bibitem{pan2009transfer}
+S.~J.~Pan and Q.~Yang,
+``A survey on transfer learning,''
+\emph{IEEE Transactions on Knowledge and Data Engineering}, vol.~22, no.~10,
+pp.~1345--1359, 2009.
+
+\bibitem{ahmadi2014automatic}
+A.~Ahmadi, E.~Mitchell, F.~Destelle, M.~Gowing, N.~E.~O'Connor,
+C.~Richter, and K.~Moran,
+``Automatic activity classification and movement assessment during a sports
+training session using wearable inertial sensors,''
+in \emph{Proc.\ 2014 11th Int.\ Conf.\ on Wearable and Implantable Body Sensor
+Networks}, IEEE, 2014, pp.~98--103.
+
+\bibitem{alahi2016social}
+A.~Alahi, K.~Goel, V.~Ramanathan, A.~Robicquet, L.~Fei-Fei, and S.~Savarese,
+``Social LSTM: Human trajectory prediction in crowded spaces,''
+in \emph{Proc.\ IEEE Conf.\ on Computer Vision and Pattern Recognition (CVPR)},
+2016, pp.~961--971.
+
+\bibitem{mishra2024icare}
+R.~Mishra and H.~P.~Gupta,
+``i-CARE: A multi-modal data integration approach for real-time surveillance
+and voice assistance to improve infant care,''
+in \emph{Proc.\ 11th ACM Int.\ Conf.\ on Systems for Energy-Efficient
+Buildings, Cities, and Transportation}, 2024, pp.~99--109.
+
+\end{thebibliography}
+
+%% =============================================================================
+%% Author Biographies
+%% =============================================================================
+\begin{IEEEbiography}[{\includegraphics[width=1in,height=1.25in,clip,keepaspectratio]{placeholder_author1}}]{Shashi Bhushan}
+  received the B.Tech.\ degree in Computer Science and Engineering from
+  [University Name], [City], India, in [Year], and the M.Tech.\ degree in
+  [Field] from [University Name], in [Year].  He is currently a [Position]
+  at [Institution].  His research interests include embedded systems,
+  IoT-based sensing, edge computing, and sports analytics.
+\end{IEEEbiography}
+
+\begin{IEEEbiography}[{\includegraphics[width=1in,height=1.25in,clip,keepaspectratio]{placeholder_author2}}]{Rama Kant}
+  received the M.Tech.\ and Ph.D.\ degrees in [Field] from [University],
+  India, in [Year] and [Year], respectively.  He is an [Associate/Assistant]
+  Professor in the Department of Computer Science and Engineering at
+  [Institution].  His research interests include machine learning, signal
+  processing, and human activity recognition.
+\end{IEEEbiography}
+
+\begin{IEEEbiography}[{\includegraphics[width=1in,height=1.25in,clip,keepaspectratio]{placeholder_author3}}]{Harsh Mishra}
+  is currently pursuing the B.Tech.\ degree in Computer Science and Engineering
+  at [Institution], India.  His research interests include lightweight machine
+  learning for embedded systems, wearable sensors, and real-time sports
+  performance analysis.
+\end{IEEEbiography}
+
+\end{document}
